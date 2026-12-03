@@ -3,7 +3,7 @@
  * Unit tests for the library. Run: php tests/run.php (make test).
  */
 
-require dirname( __DIR__ ) . '/autoload.php';
+require dirname( __DIR__ ) . '/vendor/autoload.php';
 
 use Logillo\Marketplace\ApiClient;
 use Logillo\Marketplace\ApiError;

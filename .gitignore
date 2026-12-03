@@ -1,5 +1,7 @@
 # Build output
 /dist/
+/vendor/
+composer.lock
 
 # OS and editor cruft
 .DS_Store

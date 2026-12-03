@@ -1,0 +1,8 @@
+# What a plugin installs is src/ and the package files: the tests and the
+# stand-in API stay in the repository (the mock must never reach a shop).
+/tests export-ignore
+/dev export-ignore
+/Makefile export-ignore
+/CLAUDE.md export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore

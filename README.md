@@ -2,11 +2,27 @@
 
 The shared core of Logillo's marketplace plugins: what does not depend on the
 shop platform, in plain PHP (7.4+, no dependencies), namespace
-`Logillo\Marketplace`. Each plugin carries a copy of `src/` — the WooCommerce
-plugin in `plugin/lib/`, the PrestaShop module in `logilloshipping/lib/` —
-made by the plugin's `make lib`, which also adds the platform's direct-access
-guard to each file and copies `dev/mock-api.php`. The rules are in
-`logillo-specs`: `specs/integrations/marketplace/plugins.adoc`.
+`Logillo\Marketplace`. It is the Composer package `logillo/marketplace-core`,
+installed by each plugin from this repository (`composer.json` there); a
+plugin's zip carries it in `vendor/`. The rules are in `logillo-specs`:
+`specs/integrations/marketplace/plugins.adoc`.
+
+## Versions and releases
+
+Each version is a tag `vX.Y.Z` with a section in `CHANGELOG.md`, following
+semantic versioning: a change in what a class does or how it is called is a
+major version, a new class or rule a minor one, a fix a patch. A plugin
+requires `^0.1`-style ranges and pins the exact commit in its
+`composer.lock`. To ship a change:
+
+1. change and test it here (`make test`), add the changelog entry, commit,
+   tag `vX.Y.Z`, push the tag and publish its GitHub release;
+2. in each plugin: `composer update logillo/marketplace-core`, run its tests
+   and end-to-end checks, commit the lock file, release the plugin.
+
+Dependabot in each plugin repository proposes step 2 when a new tag appears.
+What a plugin installs leaves out `tests/` and `dev/` (`.gitattributes`): the
+stand-in API never reaches a shop.
 
 ## What is here
 
@@ -43,4 +59,5 @@ make test
 
 `dev/mock-api.php` stands in for the Logillo API, the terminal lists and a
 release (`php -S 0.0.0.0:9099 dev/mock-api.php`); the plugins' end-to-end
-tests run against it. Its key is `test-key`.
+tests run it from this repository's checkout next to theirs. Its key is
+`test-key`.

@@ -1,0 +1,15 @@
+{
+    "name": "logillo/marketplace-core",
+    "description": "The shared, platform-free core of Logillo's marketplace plugins: the Logillo API, parcels, pricing, parcel terminals, network sync and updates.",
+    "type": "library",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://github.com/logillo/logillo-library-php-marketplace",
+    "require": {
+        "php": ">=7.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Logillo\\Marketplace\\": "src/"
+        }
+    }
+}
