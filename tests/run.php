@@ -17,6 +17,7 @@ use Logillo\Marketplace\Quote;
 use Logillo\Marketplace\RateBook;
 use Logillo\Marketplace\Regions;
 use Logillo\Marketplace\Schedule;
+use Logillo\Marketplace\SettingsRules;
 use Logillo\Marketplace\Statuses;
 use Logillo\Marketplace\Store;
 use Logillo\Marketplace\SyncPlan;
@@ -345,6 +346,24 @@ $task = SyncPlan::advance( $task, SyncPlan::REFUSED, 'Why.' );
 check( 'a refusal ends the task at once, with its reason', array( $task['outcome'], $task['reason'], $task['next'] ), array( SyncPlan::REFUSED, 'Why.', 1 ) );
 check( 'missing collection fields', PriceRequest::missing_pickup( array( 'pickup_street1' => 'S', 'pickup_city' => ' ', 'pickup_postcode' => '', 'pickup_country' => 'EE' ) ), array( 'pickup_city', 'pickup_postcode' ) );
 check( 'a full collection address misses nothing', PriceRequest::missing_pickup( $settings ), array() );
+
+// Settings rules (0.3.0).
+check( 'the collection fields left blank, in order', SettingsRules::missing_collection( array( 'pickup_company' => 'A', 'pickup_phone' => ' ', 'pickup_country' => 'EE' ) ), array( 'pickup_contact_name', 'pickup_phone', 'pickup_street1', 'pickup_city', 'pickup_postcode' ) );
+check( 'a full collection address misses nothing', SettingsRules::missing_collection( $settings ), array() );
+list( $kept, $wrong ) = SettingsRules::check(
+	array( 'pickup_company' => ' Shop ', 'pickup_phone' => 'call me', 'pickup_email' => 'not-mail', 'pickup_country' => 'xx', 'cutoff_time' => '9.30', 'pickup_from' => '17:00', 'pickup_to' => '09:00', 'handling_days' => '1,5', 'markup_percent' => '12,5', 'box_length' => '0', 'quote_timeout' => 'soon', 'courier_offer' => 'all' ),
+	array( 'EE', 'LV' ),
+	array( 'courier_offer' => array( 'tiers', 'cheapest' ) )
+);
+check( 'what passes is kept, trimmed and normalised', $kept, array( 'pickup_company' => 'Shop', 'cutoff_time' => '09:30', 'pickup_from' => '17:00', 'markup_percent' => '12.5' ) );
+check(
+	'what fails is not saved, each with its code',
+	array_map( static function ( $e ) { return $e[0]; }, $wrong ),
+	array( 'pickup_phone' => 'phone', 'pickup_email' => 'email', 'pickup_country' => 'country', 'pickup_to' => 'later', 'handling_days' => 'whole', 'quote_timeout' => 'whole', 'box_length' => 'range', 'courier_offer' => 'choice' )
+);
+check( 'a range error names the range', $wrong['box_length'][1], array( 'low' => 1, 'high' => 300 ) );
+check( 'a required field left empty', SettingsRules::check( array( 'pickup_city' => '', 'api_key' => ' ' ), array( 'EE' ) )[1], array( 'api_key' => array( 'required', array() ), 'pickup_city' => array( 'required', array() ) ) );
+check( 'phone numbers as people write them pass', SettingsRules::check( array( 'pickup_phone' => '+372 5555 5555' ), array() )[1], array() );
 
 fwrite( STDOUT, sprintf( "%d checks, %d failed\n", $checks, $failures ) );
 exit( $failures ? 1 : 0 );
