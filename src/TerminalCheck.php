@@ -16,15 +16,21 @@ final class TerminalCheck {
 	 * Checks a terminal for a price search $request already made to its
 	 * place. Returns the status and, when available, the quote with the
 	 * search's id and collection date. Without $use_cache the search is its
-	 * own: a contract check always asks Logillo. `error` marks a try that
-	 * could not reach Logillo.
+	 * own: a contract check always asks Logillo. `error` marks a try without
+	 * an answer about the terminal: Logillo not reached, or (`refused`)
+	 * Logillo refusing the request itself; `reason` says which and why.
 	 */
 	public static function run( PriceSearch $search, array $request, $point_id, $currency, $timeout, $use_cache = true ) {
 		try {
 			$result = $search->run( $request, $timeout, $use_cache );
 		} catch ( ApiError $e ) {
 			$search->log( sprintf( 'Checking parcel terminal %s failed: %s', $point_id, $e->describe() ), 'error' );
-			return array( 'status' => self::UNAVAILABLE, 'error' => true );
+			return array(
+				'status'  => self::UNAVAILABLE,
+				'error'   => true,
+				'refused' => $e->http_status >= 400 && $e->http_status < 500 && ! in_array( $e->http_status, array( 408, 429 ), true ),
+				'reason'  => $e->describe(),
+			);
 		}
 		if ( ! $result ) {
 			return array( 'status' => self::PENDING );
@@ -56,14 +62,23 @@ final class TerminalCheck {
 
 	/**
 	 * A contract check's finding for a network sync: SyncPlan::AVAILABLE,
-	 * UNAVAILABLE, or NO_ANSWER when Logillo could not be reached or did not
+	 * UNAVAILABLE, REFUSED when Logillo refused the request (its reason:
+	 * reason()), or NO_ANSWER when Logillo could not be reached or did not
 	 * answer in time.
 	 */
 	public static function finding( array $check ) {
+		if ( ! empty( $check['refused'] ) ) {
+			return SyncPlan::REFUSED;
+		}
 		if ( ! empty( $check['error'] ) || self::PENDING === $check['status'] ) {
 			return SyncPlan::NO_ANSWER;
 		}
 		return self::AVAILABLE === $check['status'] ? SyncPlan::AVAILABLE : SyncPlan::UNAVAILABLE;
+	}
+
+	/** Why a check got no answer about the terminal, as Logillo said it; '' otherwise. */
+	public static function reason( array $check ) {
+		return isset( $check['reason'] ) ? (string) $check['reason'] : '';
 	}
 
 	/**

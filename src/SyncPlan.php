@@ -17,13 +17,15 @@ namespace Logillo\Marketplace;
  * and instance_id (the option created). Outcomes: exists (the zone has an
  * option for the network already), deliver (the contract delivers: an option
  * is to be created), created, unavailable (the contract delivers in none of
- * the countries) and no_answer (Logillo did not answer for some country, and
- * none delivers).
+ * the countries), no_answer (Logillo did not answer for some country, and
+ * none delivers) and refused (Logillo refused the check, with its reason in
+ * `reason`: the same request would be refused for every country).
  */
 final class SyncPlan {
 	const AVAILABLE   = 'available';
 	const UNAVAILABLE = 'unavailable';
 	const NO_ANSWER   = 'no_answer';
+	const REFUSED     = 'refused';
 
 	/**
 	 * The tasks. $zones: each { id, name, countries, keys (the networks the
@@ -91,15 +93,19 @@ final class SyncPlan {
 
 	/**
 	 * The task after its next country's check found $found (AVAILABLE,
-	 * UNAVAILABLE or NO_ANSWER). The first country the contract delivers in
-	 * ends it as deliver; checking every country without one ends it.
+	 * UNAVAILABLE, NO_ANSWER or REFUSED, with Logillo's $reason). The first
+	 * country the contract delivers in ends it as deliver; a refusal ends it
+	 * as refused; checking every country without either ends it.
 	 */
-	public static function advance( array $task, $found ) {
+	public static function advance( array $task, $found, $reason = '' ) {
 		$country                  = $task['countries'][ $task['next'] ];
 		$task['seen'][ $country ] = $found;
 		$task['next']++;
 		if ( self::AVAILABLE === $found ) {
 			$task['outcome'] = 'deliver';
+		} elseif ( self::REFUSED === $found ) {
+			$task['outcome'] = self::REFUSED;
+			$task['reason']  = (string) $reason;
 		} elseif ( $task['next'] >= count( $task['countries'] ) ) {
 			$task['outcome'] = in_array( self::NO_ANSWER, $task['seen'], true ) ? self::NO_ANSWER : self::UNAVAILABLE;
 		}

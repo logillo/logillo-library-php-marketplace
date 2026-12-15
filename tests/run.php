@@ -332,5 +332,19 @@ try {
 	check( 'no key: the plugin says where the key goes', $e->getMessage(), 'Paste the key in the settings.' );
 }
 
+// Refusals are told apart from no answer (0.2.0).
+$http->answers['#POST .*/shipment-pricings$#'] = array( 422, array( 'error' => array( 'code' => 'VALIDATION_FAILED', 'message' => 'Request validation failed.', 'details' => array( array( 'field' => 'pickupPostalCode', 'reason' => 'Pickup postal code is required.' ) ) ) ) );
+$refused = TerminalCheck::run( new PriceSearch( $api, new MemoryStore() ), $request, 'p1', 'EUR', 1, false );
+check( 'a refused check is refused, with Logillo\'s reason', array( TerminalCheck::finding( $refused ), TerminalCheck::reason( $refused ) ), array( SyncPlan::REFUSED, 'Request validation failed. (pickupPostalCode: Pickup postal code is required.) [VALIDATION_FAILED]' ) );
+$http->answers['#POST .*/shipment-pricings$#'] = new ApiError( 'NETWORK', 'down', 0, true );
+check( 'an unreachable Logillo is no answer', TerminalCheck::finding( TerminalCheck::run( new PriceSearch( $api, new MemoryStore() ), $request, 'p1', 'EUR', 1, false ) ), SyncPlan::NO_ANSWER );
+$http->answers['#POST .*/shipment-pricings$#'] = array( 429, array( 'error' => array( 'code' => 'RATE_LIMITED', 'message' => 'Too many requests.' ) ) );
+check( 'too many requests is no answer, to try again', TerminalCheck::finding( TerminalCheck::run( new PriceSearch( $api, new MemoryStore() ), $request, 'p1', 'EUR', 1, false ) ), SyncPlan::NO_ANSWER );
+$task = SyncPlan::tasks( array( array( 'id' => 1, 'name' => 'EE', 'countries' => array( 'EE', 'LV' ), 'keys' => array(), 'courier' => true ) ), array( 'EE' => array( 'n' => 'N' ), 'LV' => array( 'n' => 'N' ) ) )[1];
+$task = SyncPlan::advance( $task, SyncPlan::REFUSED, 'Why.' );
+check( 'a refusal ends the task at once, with its reason', array( $task['outcome'], $task['reason'], $task['next'] ), array( SyncPlan::REFUSED, 'Why.', 1 ) );
+check( 'missing collection fields', PriceRequest::missing_pickup( array( 'pickup_street1' => 'S', 'pickup_city' => ' ', 'pickup_postcode' => '', 'pickup_country' => 'EE' ) ), array( 'pickup_city', 'pickup_postcode' ) );
+check( 'a full collection address misses nothing', PriceRequest::missing_pickup( $settings ), array() );
+
 fwrite( STDOUT, sprintf( "%d checks, %d failed\n", $checks, $failures ) );
 exit( $failures ? 1 : 0 );

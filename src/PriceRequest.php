@@ -73,6 +73,22 @@ final class PriceRequest {
 	}
 
 	/**
+	 * The collection address fields every price inquiry needs and the shop's
+	 * settings leave blank: pickup_street1, pickup_city, pickup_postcode,
+	 * pickup_country. Logillo refuses an inquiry without them, so a plugin
+	 * asks the shop for them instead of asking Logillo.
+	 */
+	public static function missing_pickup( array $settings ) {
+		$missing = array();
+		foreach ( array( 'pickup_street1', 'pickup_city', 'pickup_postcode', 'pickup_country' ) as $field ) {
+			if ( ! isset( $settings[ $field ] ) || '' === trim( (string) $settings[ $field ] ) ) {
+				$missing[] = $field;
+			}
+		}
+		return $missing;
+	}
+
+	/**
 	 * A price inquiry for one parcel of the shop's default box and weight to
 	 * a place of parcel terminals: what a shop's contract check prices.
 	 */
