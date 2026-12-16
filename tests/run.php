@@ -365,5 +365,18 @@ check( 'a range error names the range', $wrong['box_length'][1], array( 'low' =>
 check( 'a required field left empty', SettingsRules::check( array( 'pickup_city' => '', 'api_key' => ' ' ), array( 'EE' ) )[1], array( 'api_key' => array( 'required', array() ), 'pickup_city' => array( 'required', array() ) ) );
 check( 'phone numbers as people write them pass', SettingsRules::check( array( 'pickup_phone' => '+372 5555 5555' ), array() )[1], array() );
 
+// Errors read from an answer, the carrier's reasons and the support reference (0.4.0).
+$refusal = ApiError::from_response( array( 'status' => 422, 'body' => json_encode( array( 'error' => array( 'code' => 'CARRIER_REJECTED', 'message' => 'The carrier refused the booking.', 'requestId' => 'req-1', 'details' => array( array( 'field' => 'carrier', 'reason' => 'Postcode not served.' ), array( 'field' => 'packages', 'reason' => 'Required.' ) ) ) ) ) ) );
+check( 'an answer\'s error: code, message, status, request id', array( $refusal->error_code, $refusal->getMessage(), $refusal->http_status, $refusal->request_id ), array( 'CARRIER_REJECTED', 'The carrier refused the booking.', 422, 'req-1' ) );
+check( 'the carrier\'s reasons apart', $refusal->carrier_reasons(), array( 'Postcode not served.' ) );
+check( 'the support reference: code, other fields, request id', $refusal->support_reference(), 'CARRIER_REJECTED (packages: Required.), request req-1' );
+$invoice = new ApiError( 'CUSTOMS_INVOICE_REQUIRED', 'Needs an invoice.', 422, false, '', array( array( 'field' => 'documents', 'reason' => 'Attach your own invoice.' ) ) );
+check( 'a document the carrier needs is its reason', array( $invoice->carrier_reasons(), $invoice->support_reference() ), array( array( 'Attach your own invoice.' ), 'CUSTOMS_INVOICE_REQUIRED' ) );
+$plain = ApiError::from_response( array( 'status' => 404, 'body' => 'Not found' ) );
+check( 'an answer without an envelope is named by its status', array( $plain->error_code, $plain->getMessage(), $plain->support_reference() ), array( 'HTTP_404', 'Logillo answered HTTP 404.', 'HTTP_404' ) );
+$http->answers['#GET .*/label$#'] = array( 409, array( 'error' => array( 'code' => 'LABEL_NOT_AVAILABLE', 'message' => 'No label yet.' ) ) );
+$label = $api->label( 'b1' );
+check( 'a label answer that is no document is read by from_response', ApiError::from_response( $label )->error_code, 'LABEL_NOT_AVAILABLE' );
+
 fwrite( STDOUT, sprintf( "%d checks, %d failed\n", $checks, $failures ) );
 exit( $failures ? 1 : 0 );

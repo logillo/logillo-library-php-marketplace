@@ -65,7 +65,8 @@ final class ApiClient {
 
 	/**
 	 * The booking's label document as the API streams it: status 200 with the
-	 * document, or 202 while the carrier is still producing it.
+	 * document, or 202 while the carrier is still producing it. Any other
+	 * answer is returned as it came; ApiError::from_response() reads it.
 	 */
 	public function label( $booking_id ) {
 		return $this->raw( 'GET', '/shipments/shipment-bookings/' . rawurlencode( $booking_id ) . '/label', array(), null, 120 );
@@ -83,15 +84,7 @@ final class ApiClient {
 		$response = $this->raw( $method, $path, $query, $body, $timeout );
 		$decoded  = json_decode( $response['body'], true );
 		if ( $response['status'] >= 400 ) {
-			$error = is_array( $decoded ) && isset( $decoded['error'] ) && is_array( $decoded['error'] ) ? $decoded['error'] : array();
-			throw new ApiError(
-				isset( $error['code'] ) ? $error['code'] : 'HTTP_' . $response['status'],
-				isset( $error['message'] ) ? $error['message'] : sprintf( 'Logillo answered HTTP %d.', $response['status'] ),
-				$response['status'],
-				! empty( $error['retryable'] ),
-				isset( $error['requestId'] ) ? $error['requestId'] : '',
-				isset( $error['details'] ) && is_array( $error['details'] ) ? $error['details'] : array()
-			);
+			throw ApiError::from_response( $response );
 		}
 		if ( ! is_array( $decoded ) ) {
 			throw new ApiError( 'BAD_RESPONSE', 'Logillo sent an answer that is not JSON.', $response['status'] );

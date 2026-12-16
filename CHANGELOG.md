@@ -3,6 +3,11 @@
 Versions follow semantic versioning: a change in what a class does or how it
 is called is a major version, a new class or rule a minor one, a fix a patch.
 
+## 0.4.0
+
+- `ApiError::from_response()`: the error of any Logillo answer of status 400 or above, read from its `error` envelope — what `ApiClient` throws, and how a plugin reads a label answer that is no document.
+- `ApiError::carrier_reasons()`: the carrier's own reasons for refusing, apart from Logillo's request fields; `ApiError::support_reference()`: the code, the fields named and the request id, for the shop to quote to Logillo.
+
 ## 0.3.0
 
 - `SettingsRules`: the collection fields a shop must fill (`REQUIRED`, `missing_collection()`) and the checks of every setting's value before it is saved (`check()`), with an error code per field for the plugin to word.
