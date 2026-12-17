@@ -3,6 +3,10 @@
 Versions follow semantic versioning: a change in what a class does or how it
 is called is a major version, a new class or rule a minor one, a fix a patch.
 
+## 0.5.1
+
+- The stand-in API (`dev/mock-api.php`, not in the package) answers what a test scripts: `POST /__script` sets the next answers of a booking, label, status, price inquiry or update file, once each. Its update file offers nothing newer unless asked (`?offer=1`), and a wrong key is refused as the API refuses it (`401 AUTHENTICATION_INVALID`).
+
 ## 0.5.0
 
 - A shop that changes region no longer reads the other region's cached terminal lists or price searches: `TerminalLists` keeps its index, kept index and lists per lists address, and `PriceSearch` its searches per API address.

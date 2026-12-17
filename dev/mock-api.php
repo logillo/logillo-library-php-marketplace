@@ -8,6 +8,12 @@
  * request so a test can read what the plugin sent: GET /__requests lists them,
  * one JSON line each, and DELETE /__requests forgets them. The key it accepts
  * is "test-key".
+ *
+ * A test scripts the next answers of a call: POST /__script with
+ * {"book": [{"status": 422, "body": {...}}, ...]} answers the next bookings
+ * so, one each, then as usual; DELETE /__script forgets what is left. The
+ * calls: "book", "label", "status", "price" (a new price inquiry) and
+ * "update" (the update file, which offers nothing newer unless scripted).
  */
 
 $method = $_SERVER['REQUEST_METHOD'];
@@ -15,6 +21,17 @@ $path   = parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH );
 $body   = file_get_contents( 'php://input' );
 $auth   = isset( $_SERVER['HTTP_AUTHORIZATION'] ) ? $_SERVER['HTTP_AUTHORIZATION'] : '';
 $log    = sys_get_temp_dir() . '/logillo-mock-requests.jsonl';
+
+$script = sys_get_temp_dir() . '/logillo-mock-script.json';
+if ( '/__script' === $path ) {
+	if ( 'POST' === $method ) {
+		file_put_contents( $script, $body );
+	} elseif ( is_file( $script ) ) {
+		unlink( $script );
+	}
+	http_response_code( 204 );
+	exit;
+}
 
 if ( '/__requests' === $path ) {
 	if ( 'DELETE' === $method ) {
@@ -38,6 +55,18 @@ function answer( $status, $payload ) {
 	header( 'Content-Type: application/json' );
 	echo json_encode( $payload );
 	exit;
+}
+
+/** The next scripted answer of a call, if a test left one, given at once. */
+function scripted( $call ) {
+	global $script;
+	$all = is_file( $script ) ? json_decode( (string) file_get_contents( $script ), true ) : null;
+	if ( ! is_array( $all ) || empty( $all[ $call ] ) ) {
+		return;
+	}
+	$next = array_shift( $all[ $call ] );
+	file_put_contents( $script, json_encode( $all ) );
+	answer( (int) $next['status'], isset( $next['body'] ) ? $next['body'] : new stdClass() );
 }
 
 // The parcel terminal lists, as Logillo publishes them in public storage:
@@ -88,6 +117,11 @@ if ( 'GET' === $method && preg_match( '#^/releases/download/v9\.9\.9/([a-z-]+\.z
 	exit;
 }
 if ( 'GET' === $method && '/update.json' === $path ) {
+	scripted( 'update' );
+	// Nothing newer unless a test scripts the 9.9.9 below as "offer".
+	if ( ! isset( $_GET['offer'] ) && ! getenv( 'LOGILLO_MOCK_OFFER_UPDATE' ) ) {
+		answer( 200, array( 'name' => 'Logillo Shipping', 'version' => '0.0.1', 'package' => 'http://localhost:9099/none.zip', 'changelog' => array( '0.0.1' => array( 'None.' ) ) ) );
+	}
 	$package = isset( $_GET['package'] ) && preg_match( '/^[a-z-]+\.zip$/', $_GET['package'] ) ? $_GET['package'] : 'logillo-shipping.zip';
 	answer(
 		200,
@@ -105,7 +139,7 @@ if ( 'GET' === $method && '/update.json' === $path ) {
 }
 
 if ( 'Bearer test-key' !== $auth ) {
-	answer( 401, array( 'error' => array( 'kind' => 'unauthorized', 'code' => 'UNAUTHORIZED', 'message' => 'The API key is not valid.' ) ) );
+	answer( 401, array( 'error' => array( 'kind' => 'unauthorized', 'code' => 'AUTHENTICATION_INVALID', 'message' => 'Unauthenticated.', 'retryable' => false ) ) );
 }
 
 $prefix = '/api/v1';
@@ -134,6 +168,7 @@ if ( 'GET' === $method && '/tenancy/parties' === $route ) {
 	answer( 200, array( 'data' => array( array( 'id' => '01900000-0000-7000-8000-00000000c0de', 'legalEntity' => array( 'name' => 'Example Shop OÜ' ) ) ) ) );
 }
 if ( 'POST' === $method && '/shipments/shipment-pricings' === $route ) {
+	scripted( 'price' );
 	$request  = json_decode( $body, true );
 	$to_place = ! empty( $request['deliveryPickupPointPlaceId'] );
 	if ( empty( $request['packages'] ) || ( ! $to_place && empty( $request['deliveryPostalCode'] ) ) ) {
@@ -184,6 +219,7 @@ if ( 'POST' === $method && preg_match( '#^/shipments/shipment-pricings/([^/]+)/q
 	);
 }
 if ( 'POST' === $method && '/shipments/shipment-bookings' === $route ) {
+	scripted( 'book' );
 	$request = json_decode( $body, true );
 	answer(
 		201,
@@ -206,11 +242,13 @@ if ( 'POST' === $method && '/shipments/shipment-bookings' === $route ) {
 	);
 }
 if ( 'GET' === $method && preg_match( '#^/shipments/shipment-bookings/([^/]+)/label$#', $route ) ) {
+	scripted( 'label' );
 	header( 'Content-Type: application/pdf' );
 	echo "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 298 420]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n";
 	exit;
 }
 if ( 'GET' === $method && preg_match( '#^/shipments/shipment-bookings/([^/]+)/statuses/latest$#', $route, $m ) ) {
+	scripted( 'status' );
 	if ( '01900000-0000-7000-8000-00000000dead' === $m[1] ) {
 		answer( 404, array( 'error' => array( 'kind' => 'not_found', 'code' => 'NOT_FOUND', 'message' => 'Shipment booking not found.' ) ) );
 	}
