@@ -378,5 +378,28 @@ $http->answers['#GET .*/label$#'] = array( 409, array( 'error' => array( 'code' 
 $label = $api->label( 'b1' );
 check( 'a label answer that is no document is read by from_response', ApiError::from_response( $label )->error_code, 'LABEL_NOT_AVAILABLE' );
 
+// A shop that changes region reads the new region's lists and quotes (0.5.0).
+$http          = new ScriptedTransport();
+$http->answers = array(
+	'#one\.example/v1/index\.json$#' => array( 200, array( 'countries' => array( 'EE' => array( array( 'key' => 'demo', 'network' => 'Demo', 'points' => 1, 'file' => 'EE/demo.json' ) ) ) ) ),
+	'#two\.example/v1/index\.json$#' => array( 200, array( 'countries' => array( 'EE' => array( array( 'key' => 'real', 'network' => 'Real', 'points' => 1, 'file' => 'EE/real.json' ) ) ) ) ),
+);
+$shared_cache = new MemoryStore();
+$shared_kept  = new MemoryStore();
+( new TerminalLists( 'https://one.example/v1', $http, $shared_cache, $shared_kept ) )->networks( 'EE' );
+check( 'another region does not read the first one\'s cached index', ( new TerminalLists( 'https://two.example/v1', $http, $shared_cache, $shared_kept ) )->networks( 'EE' ), array( 'real' => 'Real' ) );
+$http->answers = array( '#index#' => new ApiError( 'NETWORK', 'down' ) );
+$shared_cache->values = array();
+check( 'nor its kept index when the files are out of reach', ( new TerminalLists( 'https://three.example/v1', $http, $shared_cache, $shared_kept ) )->networks( 'EE' ), array() );
+$http          = new ScriptedTransport();
+$http->answers = array(
+	'#POST .*/shipment-pricings$#'           => array( 201, array( 'data' => array( 'id' => 'pr1' ) ) ),
+	'#POST .*/shipment-pricings/pr1/quotes#' => array( 200, array( 'data' => array( 'status' => 'completed', 'quotes' => array() ) ) ),
+);
+$shared = new MemoryStore();
+( new PriceSearch( new ApiClient( 'https://dev.example/api/v1', 'key', $http, 'Test/1.0' ), $shared ) )->run( $request, 5 );
+( new PriceSearch( new ApiClient( 'https://prod.example/api/v1', 'key', $http, 'Test/1.0' ), $shared ) )->run( $request, 5 );
+check( 'another region prices the same cart again', count( $http->asked ), 4 );
+
 fwrite( STDOUT, sprintf( "%d checks, %d failed\n", $checks, $failures ) );
 exit( $failures ? 1 : 0 );

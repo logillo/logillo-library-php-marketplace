@@ -3,6 +3,11 @@
 Versions follow semantic versioning: a change in what a class does or how it
 is called is a major version, a new class or rule a minor one, a fix a patch.
 
+## 0.5.0
+
+- A shop that changes region no longer reads the other region's cached terminal lists or price searches: `TerminalLists` keeps its index, kept index and lists per lists address, and `PriceSearch` its searches per API address.
+- `ApiClient::base()`: the API address the client calls.
+
 ## 0.4.0
 
 - `ApiError::from_response()`: the error of any Logillo answer of status 400 or above, read from its `error` envelope — what `ApiClient` throws, and how a plugin reads a label answer that is no document.

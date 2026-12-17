@@ -29,6 +29,11 @@ final class ApiClient {
 		$this->not_configured = (string) $not_configured;
 	}
 
+	/** The API address the client calls. */
+	public function base() {
+		return $this->base;
+	}
+
 	public function configured() {
 		return '' !== $this->key && '' !== $this->base;
 	}

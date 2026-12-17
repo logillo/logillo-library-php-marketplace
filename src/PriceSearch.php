@@ -39,7 +39,9 @@ final class PriceSearch {
 	 * @throws ApiError When Logillo refuses the inquiry.
 	 */
 	public function run( array $request, $timeout, $use_cache = true ) {
-		$signature = md5( (string) json_encode( $request ) );
+		// The address is part of the inquiry: a shop that changes region never
+		// shows the other region's quotes.
+		$signature = md5( $this->api->base() . (string) json_encode( $request ) );
 		$final_key = 'logillo_q_' . $signature;
 		$wait_key  = 'logillo_p_' . $signature;
 		if ( $use_cache ) {

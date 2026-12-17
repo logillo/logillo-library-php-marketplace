@@ -10,12 +10,15 @@ namespace Logillo\Marketplace;
  * reached.
  */
 final class TerminalLists {
+	/** Name prefixes in the stores; each lists address keeps its own copies. */
 	const INDEX_CACHE = 'logillo_terminals_index';
 	const INDEX_KEPT  = 'logillo_terminals_index_kept';
 	const LIST_CACHE  = 'logillo_terminals_list_';
 
 	/** @var string */
 	private $base;
+	/** @var string */
+	private $scope;
 	/** @var Transport */
 	private $transport;
 	/** @var Store */
@@ -32,6 +35,9 @@ final class TerminalLists {
 	 */
 	public function __construct( $base, Transport $transport, Store $cache, Store $kept, $log = null ) {
 		$this->base      = rtrim( (string) $base, '/' ) . '/';
+		// Each address keeps its own copies: a shop that changes region never
+		// reads the other region's lists.
+		$this->scope = '_' . substr( md5( $this->base ), 0, 12 );
 		$this->transport = $transport;
 		$this->cache     = $cache;
 		$this->kept      = $kept;
@@ -76,7 +82,7 @@ final class TerminalLists {
 				continue;
 			}
 			$file  = (string) $entry['file'];
-			$cache = self::LIST_CACHE . md5( $file );
+			$cache = self::LIST_CACHE . md5( $this->base . $file );
 			$list  = $this->cache->get( $cache );
 			if ( ! is_array( $list ) ) {
 				$list = $this->fetch( $file );
@@ -128,7 +134,7 @@ final class TerminalLists {
 
 	/** Forgets the index read, so the next use reads it again. */
 	public function forget() {
-		$this->cache->delete( self::INDEX_CACHE );
+		$this->cache->delete( self::INDEX_CACHE . $this->scope );
 	}
 
 	private function entries( $country ) {
@@ -138,20 +144,20 @@ final class TerminalLists {
 	}
 
 	private function index() {
-		$index = $this->cache->get( self::INDEX_CACHE );
+		$index = $this->cache->get( self::INDEX_CACHE . $this->scope );
 		if ( is_array( $index ) ) {
 			return $index;
 		}
 		$index = $this->fetch( 'index.json' );
 		if ( is_array( $index ) ) {
-			$this->kept->set( self::INDEX_KEPT, $index, 0 );
+			$this->kept->set( self::INDEX_KEPT . $this->scope, $index, 0 );
 		} else {
-			$index = $this->kept->get( self::INDEX_KEPT );
+			$index = $this->kept->get( self::INDEX_KEPT . $this->scope );
 			$index = is_array( $index ) ? $index : array();
 		}
 		// A failed read waits a few minutes before the next try, so a checkout
 		// does not wait on unreachable files at every update.
-		$this->cache->set( self::INDEX_CACHE, $index, $index ? 3600 : 300 );
+		$this->cache->set( self::INDEX_CACHE . $this->scope, $index, $index ? 3600 : 300 );
 		return $index;
 	}
 
